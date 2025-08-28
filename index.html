@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CDL Stat Tracker — Hardpoint</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --muted: #8b95a7;
+      --text: #e7ecf3;
+      --accent: #ff7a00;
+      --good: #19c37d;
+      --bad: #ef4444;
+      --ring: #2a3040;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+    h1, h2, h3 { margin: 0 0 .5rem; }
+    .wrap { max-width: 1100px; margin: 24px auto 48px; padding: 0 16px; }
+    .card { background: var(--panel); border: 1px solid var(--ring); border-radius: 16px; padding: 16px; }
+    .row { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .pill { background: #0b0d12; border: 1px solid var(--ring); border-radius: 999px; padding: 8px 12px; display: inline-flex; align-items: center; gap: 8px; }
+    .muted { color: var(--muted); }
+    .btn { cursor: pointer; border: 1px solid var(--ring); background: #0b0d12; color: var(--text); padding: 10px 12px; border-radius: 12px; font-weight: 600; transition: transform .02s ease, border-color .2s ease; user-select: none; }
+    .btn:hover { border-color: #3a4257; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--accent); border-color: #ff9340; color: #101114; }
+    .btn.ghost { background: transparent; }
+    .btn.good { background: var(--good); color: #0d0f14; border-color: #33d593; }
+    .btn.bad { background: var(--bad); color: #100d0d; border-color: #f36a6a; }
+    .btn.block { width: 100%; }
+    .stat { background: #0b0d12; border: 1px solid var(--ring); border-radius: 14px; padding: 10px 12px; }
+    .stat .k { font-size: 22px; font-weight: 800; }
+    .stat .t { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+    .col-12 { grid-column: span 12; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    .col-3 { grid-column: span 3; }
+    .col-2 { grid-column: span 2; }
+    .hdr { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ring);
+      background: #0b0d12; color: var(--text); outline: none;
+    }
+    .panel-title { font-weight: 800; font-size: 18px; letter-spacing: .02em; }
+    .spacer { height: 10px; }
+    .rule { height: 1px; background: var(--ring); margin: 8px 0 12px; }
+    .tag { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing:.08em; }
+    .sticky { position: sticky; top: 0; backdrop-filter: blur(6px); background: linear-gradient( to bottom, rgba(15,17,21,.92), rgba(15,17,21,.75)); border-bottom: 1px solid var(--ring); z-index: 9; }
+    .topbar { padding: 12px 16px; display:flex; align-items:center; justify-content:space-between; gap: 12px; }
+    .topbar .title { font-weight: 900; letter-spacing:.01em; }
+    .flex { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+    .center { display:flex; align-items:center; justify-content:center; }
+    .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
+    .badge { font-size: 11px; padding: 4px 8px; border:1px solid var(--ring); border-radius: 999px; background:#0b0d12; }
+    .pct { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    .warn { color: #ffd166; }
+    @media (max-width: 850px) {
+      .col-6 { grid-column: span 12; }
+      .col-4 { grid-column: span 12; }
+      .col-3 { grid-column: span 6; }
+      .col-2 { grid-column: span 6; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sticky">
+    <div class="topbar wrap">
+      <div class="title">CDL Stat Tracker — <span class="muted">Hardpoint</span></div>
+      <div class="flex">
+        <button class="btn ghost" id="exportBtn">Export JSON</button>
+        <label class="btn ghost" for="importFile">Import JSON</label>
+        <input id="importFile" type="file" accept="application/json" style="display:none" />
+        <button class="btn" id="saveBtn">Save</button>
+        <button class="btn bad" id="resetAllBtn">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- Team Names -->
+    <div class="card">
+      <div class="row">
+        <div class="col-6">
+          <div class="panel-title">Teams</div>
+          <div class="spacer"></div>
+          <div class="grid">
+            <div class="col-6">
+              <label class="tag" for="teamA">Team A Name</label>
+              <input id="teamA" type="text" placeholder="Team A (click to edit)" />
+            </div>
+            <div class="col-6">
+              <label class="tag" for="teamB">Team B Name</label>
+              <input id="teamB" type="text" placeholder="Team B (click to edit)" />
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="panel-title">Session Context</div>
+          <div class="spacer"></div>
+          <div class="grid">
+            <div class="col-6">
+              <label class="tag" for="mapName">Map (optional)</label>
+              <input id="mapName" type="text" placeholder="e.g., Karachi" />
+            </div>
+            <div class="col-6">
+              <label class="tag" for="notes">Notes (optional)</label>
+              <input id="notes" type="text" placeholder="LAN/Online, scrim/match, etc." />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="height: 16px;"></div>
+
+    <!-- Hardpoint — Controls & Stats -->
+    <div class="card">
+      <div class="hdr">
+        <div class="panel-title">Hardpoint — Tracking</div>
+        <div class="flex">
+          <span class="pill"><span class="tag">TOTAL HILLS</span> <span id="totalHills" class="k" style="margin-left:8px;">0</span></span>
+          <span class="pill"><span class="tag">LAST ACTION</span> <span id="lastAction" style="margin-left:8px;" class="muted">—</span></span>
+        </div>
+      </div>
+      <div class="rule"></div>
+
+      <!-- Stat Blocks -->
+      <div class="grid">
+        <!-- Team A block -->
+        <div class="col-6">
+          <h3 id="nameA">Team A</h3>
+          <div class="grid">
+            <!-- Rotation -->
+            <div class="col-6 stat">
+              <div class="t">Rotation Wins</div>
+              <div class="k" id="a_rotationWins">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="A" data-field="rotationWins">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="A" data-field="rotationWins">-1</button>
+              </div>
+            </div>
+
+            <!-- Hold Attempts -->
+            <div class="col-6 stat">
+              <div class="t">Hold Attempts</div>
+              <div class="k" id="a_holdAttempts">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="A" data-field="holdAttempts">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="A" data-field="holdAttempts">-1</button>
+              </div>
+            </div>
+
+            <!-- Holds (Successful) -->
+            <div class="col-6 stat">
+              <div class="t">Holds (Successful)</div>
+              <div class="k" id="a_holds">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block good" data-action="inc" data-team="A" data-field="holds">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="A" data-field="holds">-1</button>
+              </div>
+              <div class="muted" style="margin-top:6px;">Hold %: <span class="pct" id="a_holdPct">0.0%</span></div>
+            </div>
+
+            <!-- Break Attempts -->
+            <div class="col-6 stat">
+              <div class="t">Break Attempts</div>
+              <div class="k" id="a_breakAttempts">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="A" data-field="breakAttempts">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="A" data-field="breakAttempts">-1</button>
+              </div>
+            </div>
+
+            <!-- Breaks (Successful) -->
+            <div class="col-6 stat">
+              <div class="t">Breaks (Successful)</div>
+              <div class="k" id="a_breaks">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block good" data-action="inc" data-team="A" data-field="breaks">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="A" data-field="breaks">-1</button>
+              </div>
+              <div class="muted" style="margin-top:6px;">Break %: <span class="pct" id="a_breakPct">0.0%</span></div>
+            </div>
+
+            <!-- Rotation % -->
+            <div class="col-6 stat">
+              <div class="t">Rotation %</div>
+              <div class="k pct" id="a_rotationPct">0.0%</div>
+              <div class="muted" style="margin-top:6px;">Based on total rotation wins vs total hills</div>
+            </div>
+
+            <!-- Reset row -->
+            <div class="col-12">
+              <button class="btn bad block" data-action="resetTeam" data-team="A">Reset Team A Only</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team B block -->
+        <div class="col-6">
+          <h3 id="nameB">Team B</h3>
+          <div class="grid">
+            <!-- Rotation -->
+            <div class="col-6 stat">
+              <div class="t">Rotation Wins</div>
+              <div class="k" id="b_rotationWins">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="B" data-field="rotationWins">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="B" data-field="rotationWins">-1</button>
+              </div>
+            </div>
+
+            <!-- Hold Attempts -->
+            <div class="col-6 stat">
+              <div class="t">Hold Attempts</div>
+              <div class="k" id="b_holdAttempts">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="B" data-field="holdAttempts">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="B" data-field="holdAttempts">-1</button>
+              </div>
+            </div>
+
+            <!-- Holds (Successful) -->
+            <div class="col-6 stat">
+              <div class="t">Holds (Successful)</div>
+              <div class="k" id="b_holds">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block good" data-action="inc" data-team="B" data-field="holds">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="B" data-field="holds">-1</button>
+              </div>
+              <div class="muted" style="margin-top:6px;">Hold %: <span class="pct" id="b_holdPct">0.0%</span></div>
+            </div>
+
+            <!-- Break Attempts -->
+            <div class="col-6 stat">
+              <div class="t">Break Attempts</div>
+              <div class="k" id="b_breakAttempts">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block" data-action="inc" data-team="B" data-field="breakAttempts">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="B" data-field="breakAttempts">-1</button>
+              </div>
+            </div>
+
+            <!-- Breaks (Successful) -->
+            <div class="col-6 stat">
+              <div class="t">Breaks (Successful)</div>
+              <div class="k" id="b_breaks">0</div>
+              <div class="flex" style="margin-top:8px;">
+                <button class="btn block good" data-action="inc" data-team="B" data-field="breaks">+1</button>
+                <button class="btn block ghost" data-action="dec" data-team="B" data-field="breaks">-1</button>
+              </div>
+              <div class="muted" style="margin-top:6px;">Break %: <span class="pct" id="b_breakPct">0.0%</span></div>
+            </div>
+
+            <!-- Rotation % -->
+            <div class="col-6 stat">
+              <div class="t">Rotation %</div>
+              <div class="k pct" id="b_rotationPct">0.0%</div>
+              <div class="muted" style="margin-top:6px;">Based on total rotation wins vs total hills</div>
+            </div>
+
+            <!-- Reset row -->
+            <div class="col-12">
+              <button class="btn bad block" data-action="resetTeam" data-team="B">Reset Team B Only</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rule"></div>
+
+      <div class="flex">
+        <div class="badge">Hold % = Holds / Hold Attempts</div>
+        <div class="badge">Break % = Breaks / Break Attempts</div>
+        <div class="badge">Rotation % = Rotation Wins / Total Hills</div>
+        <div class="badge warn">Tip: add a Hold Attempt every time your team rotates in first for a hill.</div>
+      </div>
+    </div>
+
+    <div class="foot">
+      Built for quick match tracking. Data auto-saves locally; you can also Export/Import JSON for seasons.
+    </div>
+  </div>
+
+  <script>
+    // ---------- State ----------
+    const initialTeam = () => ({
+      rotationWins: 0,
+      holdAttempts: 0,
+      holds: 0,
+      breakAttempts: 0,
+      breaks: 0,
+    });
+
+    const state = {
+      teams: {
+        A: initialTeam(),
+        B: initialTeam(),
+      },
+      meta: {
+        teamAName: 'Team A',
+        teamBName: 'Team B',
+        mapName: '',
+        notes: '',
+        lastAction: '—',
+      },
+    };
+
+    // ---------- DOM ----------
+    const el = {
+      // Team Names
+      teamA: document.getElementById('teamA'),
+      teamB: document.getElementById('teamB'),
+      nameA: document.getElementById('nameA'),
+      nameB: document.getElementById('nameB'),
+      mapName: document.getElementById('mapName'),
+      notes: document.getElementById('notes'),
+
+      // Totals / info
+      totalHills: document.getElementById('totalHills'),
+      lastAction: document.getElementById('lastAction'),
+
+      // Team A stats
+      a_rotationWins: document.getElementById('a_rotationWins'),
+      a_holdAttempts: document.getElementById('a_holdAttempts'),
+      a_holds: document.getElementById('a_holds'),
+      a_breakAttempts: document.getElementById('a_breakAttempts'),
+      a_breaks: document.getElementById('a_breaks'),
+      a_holdPct: document.getElementById('a_holdPct'),
+      a_breakPct: document.getElementById('a_breakPct'),
+      a_rotationPct: document.getElementById('a_rotationPct'),
+
+      // Team B stats
+      b_rotationWins: document.getElementById('b_rotationWins'),
+      b_holdAttempts: document.getElementById('b_holdAttempts'),
+      b_holds: document.getElementById('b_holds'),
+      b_breakAttempts: document.getElementById('b_breakAttempts'),
+      b_breaks: document.getElementById('b_breaks'),
+      b_holdPct: document.getElementById('b_holdPct'),
+      b_breakPct: document.getElementById('b_breakPct'),
+      b_rotationPct: document.getElementById('b_rotationPct'),
+
+      // Buttons
+      resetAllBtn: document.getElementById('resetAllBtn'),
+      saveBtn: document.getElementById('saveBtn'),
+      exportBtn: document.getElementById('exportBtn'),
+      importFile: document.getElementById('importFile'),
+    };
+
+    // ---------- Utils ----------
+    const pct = (num, den) => {
+      if (!den || den <= 0) return '0.0%';
+      const value = (num / den) * 100;
+      return value.toFixed(1) + '%';
+    };
+
+    const totalHills = () => state.teams.A.rotationWins + state.teams.B.rotationWins;
+
+    const setLast = (txt) => {
+      state.meta.lastAction = txt;
+      el.lastAction.textContent = txt;
+    };
+
+    function saveLocal() {
+      try {
+        localStorage.setItem('cdl_hardpoint_tracker', JSON.stringify(state));
+        setLast('Saved locally');
+      } catch (e) {
+        setLast('Save failed (storage full?)');
+      }
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem('cdl_hardpoint_tracker');
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data?.teams?.A && data?.teams?.B) {
+          Object.assign(state.teams.A, data.teams.A);
+          Object.assign(state.teams.B, data.teams.B);
+        }
+        if (data?.meta) Object.assign(state.meta, data.meta);
+      } catch {}
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const map = state.meta.mapName?.trim() ? `_${state.meta.mapName.trim().replace(/\s+/g,'-')}` : '';
+      a.href = url;
+      a.download = `hardpoint_session${map}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLast('Exported JSON');
+    }
+
+    function importJSON(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data?.teams?.A && data?.teams?.B) {
+            state.teams.A = { ...initialTeam(), ...data.teams.A };
+            state.teams.B = { ...initialTeam(), ...data.teams.B };
+          }
+          if (data?.meta) state.meta = { ...state.meta, ...data.meta };
+          render();
+          saveLocal();
+          setLast('Imported JSON');
+        } catch {
+          setLast('Import failed (bad file)');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------- Render ----------
+    function render() {
+      // Names + context
+      el.teamA.value = state.meta.teamAName;
+      el.teamB.value = state.meta.teamBName;
+      el.nameA.textContent = state.meta.teamAName || 'Team A';
+      el.nameB.textContent = state.meta.teamBName || 'Team B';
+      el.mapName.value = state.meta.mapName || '';
+      el.notes.value = state.meta.notes || '';
+      el.lastAction.textContent = state.meta.lastAction || '—';
+
+      // Numbers
+      const A = state.teams.A, B = state.teams.B;
+
+      el.a_rotationWins.textContent = A.rotationWins;
+      el.a_holdAttempts.textContent = A.holdAttempts;
+      el.a_holds.textContent = A.holds;
+      el.a_breakAttempts.textContent = A.breakAttempts;
+      el.a_breaks.textContent = A.breaks;
+
+      el.b_rotationWins.textContent = B.rotationWins;
+      el.b_holdAttempts.textContent = B.holdAttempts;
+      el.b_holds.textContent = B.holds;
+      el.b_breakAttempts.textContent = B.breakAttempts;
+      el.b_breaks.textContent = B.breaks;
+
+      // Totals & percentages
+      const hills = totalHills();
+      el.totalHills.textContent = hills;
+
+      el.a_holdPct.textContent = pct(A.holds, A.holdAttempts);
+      el.b_holdPct.textContent = pct(B.holds, B.holdAttempts);
+
+      el.a_breakPct.textContent = pct(A.breaks, A.breakAttempts);
+      el.b_breakPct.textContent = pct(B.breaks, B.breakAttempts);
+
+      el.a_rotationPct.textContent = pct(A.rotationWins, hills || (A.rotationWins + B.rotationWins));
+      el.b_rotationPct.textContent = pct(B.rotationWins, hills || (A.rotationWins + B.rotationWins));
+    }
+
+    // ---------- Event Handlers ----------
+    function bump(teamKey, field, dir) {
+      const team = state.teams[teamKey];
+      const before = team[field];
+      team[field] = Math.max(0, before + dir);
+      // Helpful constraints/warnings (soft):
+      if (field === 'holds' && team[field] > team.holdAttempts) {
+        team.holdAttempts = team[field]; // keep attempts ≥ successes
+      }
+      if (field === 'breaks' && team[field] > team.breakAttempts) {
+        team.breakAttempts = team[field];
+      }
+      // Rotation wins from both sides define hills; keep non-negative only
+      render();
+      saveLocal();
+      setLast(`${state.meta[`team${teamKey}Name`]}: ${dir>0?'+1':'-1'} ${field}`);
+    }
+
+    function resetTeam(teamKey) {
+      state.teams[teamKey] = initialTeam();
+      render();
+      saveLocal();
+      setLast(`${state.meta[`team${teamKey}Name`]} reset`);
+    }
+
+    // Delegate clicks for all +/- buttons
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'inc' || action === 'dec') {
+        const dir = action === 'inc' ? 1 : -1;
+        const team = btn.dataset.team;
+        const field = btn.dataset.field;
+        bump(team, field, dir);
+      }
+      if (action === 'resetTeam') {
+        resetTeam(btn.dataset.team);
+      }
+    });
+
+    // Inputs
+    el.teamA.addEventListener('input', () => {
+      state.meta.teamAName = el.teamA.value.trim() || 'Team A';
+      render(); saveLocal();
+    });
+    el.teamB.addEventListener('input', () => {
+      state.meta.teamBName = el.teamB.value.trim() || 'Team B';
+      render(); saveLocal();
+    });
+    el.mapName.addEventListener('input', () => { state.meta.mapName = el.mapName.value; saveLocal(); });
+    el.notes.addEventListener('input', () => { state.meta.notes = el.notes.value; saveLocal(); });
+
+    el.resetAllBtn.addEventListener('click', () => {
+      if (!confirm('Reset ALL Hardpoint data?')) return;
+      state.teams.A = initialTeam();
+      state.teams.B = initialTeam();
+      state.meta.lastAction = '—';
+      render(); saveLocal();
+      setLast('All data reset');
+    });
+
+    el.saveBtn.addEventListener('click', saveLocal);
+    el.exportBtn.addEventListener('click', exportJSON);
+    el.importFile.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importJSON(file);
+      e.target.value = '';
+    });
+
+    // ---------- Init ----------
+    loadLocal();
+    render();
+  </script>
+</body>
+</html>
